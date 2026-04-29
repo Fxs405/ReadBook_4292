@@ -3236,3 +3236,124 @@ body {
         gap: 12px;
     }
 }
+
+.tap-zones-preview {
+    display: flex;
+    height: 120px;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 8px;
+}
+
+.tap-zones-preview .zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    text-align: center;
+    transition: all 0.3s;
+}
+
+.tap-zones-preview .zone-prev {
+    background: rgba(74, 144, 217, 0.2);
+    border-right: 1px dashed var(--border);
+    width: 25%;
+}
+
+.tap-zones-preview .zone-center {
+    background: rgba(128, 128, 128, 0.1);
+    flex: 1;
+}
+
+.tap-zones-preview .zone-next {
+    background: rgba(46, 204, 113, 0.2);
+    border-left: 1px dashed var(--border);
+    width: 25%;
+}
+
+.tap-zones-preview .zone-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.tap-indicator {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(74, 144, 217, 0.3);
+    border: 2px solid rgba(74, 144, 217, 0.6);
+    pointer-events: none;
+    z-index: 100;
+    animation: tapPulse 0.3s ease-out;
+}
+
+@keyframes tapPulse {
+    0% {
+        transform: translate(-50%, -50%) scale(0.5);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1.5);
+        opacity: 0;
+    }
+}
+
+.toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: 10000;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+
+.tap-zones-btn {
+    background: linear-gradient(135deg, #4a90d9 0%, #3a7bc8 100%) !important;
+    color: white !important;
+    border: none !important;
+}
+
+.tap-zones-btn:hover {
+    background: linear-gradient(135deg, #3a7bc8 0%, #2c68ad 100%) !important;
+}
+
+#tap-zone-prev-width,
+#tap-zone-next-width {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    background: var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+    margin-top: 8px;
+}
+
+#tap-zone-prev-width::-webkit-slider-thumb,
+#tap-zone-next-width::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+#tap-zone-prev-width-value,
+#tap-zone-next-width-value {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    min-width: 40px;
+}

@@ -127,7 +127,13 @@ const ReaderManager = {
                 autoScrollSpeed: 30,
                 autoPlaySpeed: 1500,
                 theme: 'light',
-                contentWidth: '800px'
+                contentWidth: '800px',
+                tapZones: {
+                    enabled: false,
+                    prevZoneWidth: 25,
+                    nextZoneWidth: 25,
+                    showIndicator: false
+                }
             }
         };
         
@@ -135,6 +141,55 @@ const ReaderManager = {
         if (savedSettings) {
             this.readers[readerId].settings = { ...this.readers[readerId].settings, ...savedSettings };
         }
+    },
+    
+    handleTap(readerId, event) {
+        const reader = this.readers[readerId];
+        if (!reader || !reader.settings.tapZones.enabled) return false;
+        
+        const content = document.getElementById(`reader-content-${readerId}`);
+        if (!content) return false;
+        
+        const rect = content.getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        const totalWidth = rect.width;
+        
+        const tapZones = reader.settings.tapZones;
+        const prevZoneWidth = totalWidth * (tapZones.prevZoneWidth / 100);
+        const nextZoneStart = totalWidth - (totalWidth * (tapZones.nextZoneWidth / 100));
+        
+        if (tapZones.showIndicator) {
+            this.showTapIndicator(content, clickX, rect);
+        }
+        
+        if (clickX < prevZoneWidth) {
+            this.prevPage(readerId);
+            return true;
+        } else if (clickX >= nextZoneStart) {
+            this.nextPage(readerId);
+            return true;
+        }
+        
+        return false;
+    },
+    
+    showTapIndicator(content, clickX, rect) {
+        const existingIndicator = content.querySelector('.tap-indicator');
+        if (existingIndicator) {
+            existingIndicator.remove();
+        }
+        
+        const indicator = document.createElement('div');
+        indicator.className = 'tap-indicator';
+        indicator.style.left = `${clickX}px`;
+        indicator.style.top = '50%';
+        indicator.style.transform = 'translate(-50%, -50%)';
+        
+        content.appendChild(indicator);
+        
+        setTimeout(() => {
+            indicator.remove();
+        }, 300);
     },
     
     getActiveReader() {
@@ -1093,5 +1148,9 @@ const Reader = {
     
     closeBook() {
         return ReaderManager.closeBook(ReaderManager.activeReaderId);
+    },
+    
+    handleTap(event) {
+        return ReaderManager.handleTap(ReaderManager.activeReaderId, event);
     }
 };

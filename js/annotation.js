@@ -400,60 +400,102 @@ const AnnotationManager = {
         }
     },
     
-    removeSelectedAnnotation() {
-        if (this.selectedAnnotation) {
-            const groupId = this.selectedAnnotation.dataset.groupId;
-            const annotationId = this.selectedAnnotation.dataset.annotationId;
-            const bookmarkId = this.selectedAnnotation.dataset.bookmarkId;
-            const thoughtId = this.selectedAnnotation.dataset.thoughtId;
-            const type = this.selectedAnnotation.dataset.type;
-            const bookId = this.selectedAnnotation.dataset.bookId;
+    extractPureText(element) {
+        if (!element) return '';
+        
+        let text = '';
+        const childNodes = element.childNodes;
+        
+        for (let i = 0; i < childNodes.length; i++) {
+            const node = childNodes[i];
             
-            let allElements;
-            if (thoughtId) {
-                allElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
-            } else if (bookmarkId) {
-                allElements = document.querySelectorAll(`span[data-bookmark-id="${bookmarkId}"]`);
-            } else if (groupId) {
-                allElements = document.querySelectorAll(`span[data-group-id="${groupId}"]`);
-            } else {
-                allElements = [this.selectedAnnotation];
-            }
-            
-            allElements.forEach(element => {
-                const parent = element.parentNode;
-                const textNode = document.createTextNode(element.textContent);
-                parent.replaceChild(textNode, element);
-                if (parent) {
-                    parent.normalize();
-                }
-                
-                const elementAnnotationId = element.dataset.annotationId;
-                const elementBookmarkId = element.dataset.bookmarkId;
-                const elementThoughtId = element.dataset.thoughtId;
-                
-                if (bookId) {
-                    if (elementThoughtId) {
-                        Storage.removeThought(bookId, elementThoughtId);
-                    } else if (elementBookmarkId) {
-                        Storage.removeBookmark(bookId, elementBookmarkId);
-                    } else if (elementAnnotationId) {
-                        Storage.removeAnnotation(bookId, elementAnnotationId);
+            if (node.nodeType === Node.TEXT_NODE) {
+                text += node.textContent;
+            } else if (node.nodeType === Node.ELEMENT_NODE) {
+                let isTooltip = false;
+                if (node.className) {
+                    const className = String(node.className);
+                    if (className.indexOf('thought-tooltip') >= 0 || 
+                        className.indexOf('bookmark-tooltip') >= 0) {
+                        isTooltip = true;
                     }
                 }
-            });
-            
-            if ((type === 'bookmark' || type === 'thought') && typeof App !== 'undefined') {
-                if (type === 'bookmark' && App.loadBookmarks) {
-                    App.loadBookmarks();
+                if (node.classList) {
+                    if (node.classList.contains('thought-tooltip') || 
+                        node.classList.contains('bookmark-tooltip')) {
+                        isTooltip = true;
+                    }
                 }
-                if (type === 'thought' && App.loadThoughts) {
-                    App.loadThoughts();
+                
+                if (!isTooltip) {
+                    text += this.extractPureText(node);
                 }
             }
-            
-            this.hideToolbar();
         }
+        
+        return text;
+    },
+
+    removeSelectedAnnotation() {
+        if (!this.selectedAnnotation) return;
+        
+        const groupId = this.selectedAnnotation.dataset.groupId;
+        const annotationId = this.selectedAnnotation.dataset.annotationId;
+        const bookmarkId = this.selectedAnnotation.dataset.bookmarkId;
+        const thoughtId = this.selectedAnnotation.dataset.thoughtId;
+        const type = this.selectedAnnotation.dataset.type;
+        const bookId = this.selectedAnnotation.dataset.bookId;
+        
+        let allElements;
+        if (thoughtId) {
+            allElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
+        } else if (bookmarkId) {
+            allElements = document.querySelectorAll(`span[data-bookmark-id="${bookmarkId}"]`);
+        } else if (groupId) {
+            allElements = document.querySelectorAll(`span[data-group-id="${groupId}"]`);
+        } else {
+            allElements = [this.selectedAnnotation];
+        }
+        
+        const elementsToRemove = Array.from(allElements);
+        
+        const elementsList = [];
+        for (const element of elementsToRemove) {
+            if (element && element.parentNode) {
+                elementsList.push(element);
+            }
+        }
+        
+        for (const element of elementsList) {
+            if (!element || !element.parentNode) continue;
+            
+            const parent = element.parentNode;
+            const pureText = this.extractPureText(element);
+            const textNode = document.createTextNode(pureText);
+            parent.replaceChild(textNode, element);
+            parent.normalize();
+        }
+        
+        if (bookId) {
+            if (thoughtId) {
+                Storage.removeThought(bookId, thoughtId);
+            } else if (bookmarkId) {
+                Storage.removeBookmark(bookId, bookmarkId);
+            } else if (annotationId) {
+                Storage.removeAnnotation(bookId, annotationId);
+            }
+        }
+        
+        if ((type === 'bookmark' || type === 'thought') && typeof App !== 'undefined') {
+            if (type === 'bookmark' && App.loadBookmarks) {
+                App.loadBookmarks();
+            }
+            if (type === 'thought' && App.loadThoughts) {
+                App.loadThoughts();
+            }
+        }
+        
+        this.hideToolbar();
     },
     
     serializeRange(range, container) {
