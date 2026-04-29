@@ -240,7 +240,13 @@ const Storage = {
             lineHeight: 1.8,
             pageMode: 'scroll',
             autoPlaySpeed: 1500,
-            theme: 'light'
+            theme: 'light',
+            tapZones: {
+                enabled: false,
+                prevZoneWidth: 25,
+                nextZoneWidth: 25,
+                showIndicator: false
+            }
         };
         
         const saved = this.get(this.KEYS.SETTINGS);

@@ -400,6 +400,21 @@ const AnnotationManager = {
         }
     },
     
+    getTextContentWithoutTooltips(element) {
+        let text = '';
+        element.childNodes.forEach(node => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                text += node.textContent;
+            } else if (node.nodeType === Node.ELEMENT_NODE) {
+                if (!node.classList.contains('thought-tooltip') && 
+                    !node.classList.contains('bookmark-tooltip')) {
+                    text += this.getTextContentWithoutTooltips(node);
+                }
+            }
+        });
+        return text;
+    },
+
     removeSelectedAnnotation() {
         if (this.selectedAnnotation) {
             const groupId = this.selectedAnnotation.dataset.groupId;
@@ -420,28 +435,27 @@ const AnnotationManager = {
                 allElements = [this.selectedAnnotation];
             }
             
-            allElements.forEach(element => {
+            const elementsToRemove = Array.from(allElements);
+            
+            elementsToRemove.forEach(element => {
                 const parent = element.parentNode;
-                const textNode = document.createTextNode(element.textContent);
+                const textContent = this.getTextContentWithoutTooltips(element);
+                const textNode = document.createTextNode(textContent);
                 parent.replaceChild(textNode, element);
                 if (parent) {
                     parent.normalize();
                 }
-                
-                const elementAnnotationId = element.dataset.annotationId;
-                const elementBookmarkId = element.dataset.bookmarkId;
-                const elementThoughtId = element.dataset.thoughtId;
-                
-                if (bookId) {
-                    if (elementThoughtId) {
-                        Storage.removeThought(bookId, elementThoughtId);
-                    } else if (elementBookmarkId) {
-                        Storage.removeBookmark(bookId, elementBookmarkId);
-                    } else if (elementAnnotationId) {
-                        Storage.removeAnnotation(bookId, elementAnnotationId);
-                    }
-                }
             });
+            
+            if (bookId) {
+                if (thoughtId) {
+                    Storage.removeThought(bookId, thoughtId);
+                } else if (bookmarkId) {
+                    Storage.removeBookmark(bookId, bookmarkId);
+                } else if (annotationId) {
+                    Storage.removeAnnotation(bookId, annotationId);
+                }
+            }
             
             if ((type === 'bookmark' || type === 'thought') && typeof App !== 'undefined') {
                 if (type === 'bookmark' && App.loadBookmarks) {
