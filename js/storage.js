@@ -250,11 +250,32 @@ const Storage = {
         };
         
         const saved = this.get(this.KEYS.SETTINGS);
-        return { ...defaultSettings, ...saved };
+        if (!saved) {
+            return { ...defaultSettings };
+        }
+        
+        const merged = { ...defaultSettings, ...saved };
+        
+        if (saved.tapZones) {
+            merged.tapZones = {
+                ...defaultSettings.tapZones,
+                ...saved.tapZones
+            };
+        }
+        
+        return merged;
     },
 
     saveSettings(settings) {
         const current = this.getSettings();
+        
+        if (settings.tapZones && current.tapZones) {
+            settings.tapZones = {
+                ...current.tapZones,
+                ...settings.tapZones
+            };
+        }
+        
         const merged = { ...current, ...settings };
         this.set(this.KEYS.SETTINGS, merged);
         return merged;

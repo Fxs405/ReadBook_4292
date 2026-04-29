@@ -1141,10 +1141,16 @@ const App = {
         try {
             const book = await Parser.parseFile(file);
             
+            if (!book || !book.id || !book.title) {
+                throw new Error('文件解析失败，请尝试其他格式');
+            }
+            
             const existingBooks = Storage.getBooks();
             const existing = existingBooks.find(b => 
                 b.title === book.title && b.fileType === book.fileType
             );
+            
+            let targetBookId = book.id;
             
             if (existing) {
                 const overwrite = confirm(`"${book.title}" 已存在于书库中，是否覆盖？`);
@@ -1156,6 +1162,8 @@ const App = {
                 book.currentChapter = existing.currentChapter;
                 book.currentPage = existing.currentPage;
                 book.folderId = existing.folderId;
+                book.id = existing.id;
+                targetBookId = existing.id;
             }
             
             if (this.currentFolder !== 'all') {
@@ -1164,8 +1172,15 @@ const App = {
             
             Storage.addBook(book);
             
+            const savedBooks = Storage.getBooks();
+            const savedBook = savedBooks.find(b => b.id === targetBookId);
+            
+            if (!savedBook) {
+                throw new Error('书籍保存失败，请检查文件大小或尝试其他格式');
+            }
+            
             if (book.folderId) {
-                Storage.addBookToFolder(book.id, book.folderId);
+                Storage.addBookToFolder(targetBookId, book.folderId);
             }
             
             this.loadFolders();
@@ -1175,10 +1190,11 @@ const App = {
             
             const openNow = confirm(`书籍 "${book.title}" 上传成功！是否立即打开？`);
             if (openNow) {
-                this.openBook(book.id);
+                this.openBook(targetBookId);
             }
             
         } catch (error) {
+            console.error('File upload error:', error);
             alert(`上传失败: ${error.message}`);
             e.target.value = '';
         }
@@ -3315,43 +3331,54 @@ const App = {
 
     loadTapZonesSettings() {
         const settings = Storage.getSettings();
-        const tapZones = settings.tapZones || {
+        const tapZones = settings.tapZones ? settings.tapZones : {
             enabled: false,
             prevZoneWidth: 25,
             nextZoneWidth: 25,
             showIndicator: false
         };
 
+        const enabled = tapZones.enabled === true;
+        const showIndicator = tapZones.showIndicator === true;
+        const prevWidth = tapZones.prevZoneWidth || 25;
+        const nextWidth = tapZones.nextZoneWidth || 25;
+
         const modal = document.getElementById('tap-zones-modal');
         if (!modal) return;
 
-        const enabledValue = tapZones.enabled ? 'true' : 'false';
-        const enabledRadio = modal.querySelector(`input[name="tap-zones-enabled"][value="${enabledValue}"]`);
-        if (enabledRadio) {
-            enabledRadio.checked = true;
-        }
+        const radios = modal.querySelectorAll('input[name="tap-zones-enabled"]');
+        radios.forEach(radio => {
+            if (enabled) {
+                radio.checked = radio.value === 'true';
+            } else {
+                radio.checked = radio.value === 'false';
+            }
+        });
 
-        const indicatorValue = tapZones.showIndicator ? 'true' : 'false';
-        const indicatorRadio = modal.querySelector(`input[name="tap-indicator"][value="${indicatorValue}"]`);
-        if (indicatorRadio) {
-            indicatorRadio.checked = true;
-        }
+        const indicatorRadios = modal.querySelectorAll('input[name="tap-indicator"]');
+        indicatorRadios.forEach(radio => {
+            if (showIndicator) {
+                radio.checked = radio.value === 'true';
+            } else {
+                radio.checked = radio.value === 'false';
+            }
+        });
 
-        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
-        const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
+        const prevWidthSlider = modal.querySelector('#tap-zone-prev-width');
+        const prevWidthValue = modal.querySelector('#tap-zone-prev-width-value');
         if (prevWidthSlider) {
-            prevWidthSlider.value = tapZones.prevZoneWidth;
+            prevWidthSlider.value = prevWidth;
             if (prevWidthValue) {
-                prevWidthValue.textContent = tapZones.prevZoneWidth + '%';
+                prevWidthValue.textContent = prevWidth + '%';
             }
         }
 
-        const nextWidthSlider = document.getElementById('tap-zone-next-width');
-        const nextWidthValue = document.getElementById('tap-zone-next-width-value');
+        const nextWidthSlider = modal.querySelector('#tap-zone-next-width');
+        const nextWidthValue = modal.querySelector('#tap-zone-next-width-value');
         if (nextWidthSlider) {
-            nextWidthSlider.value = tapZones.nextZoneWidth;
+            nextWidthSlider.value = nextWidth;
             if (nextWidthValue) {
-                nextWidthValue.textContent = tapZones.nextZoneWidth + '%';
+                nextWidthValue.textContent = nextWidth + '%';
             }
         }
 
@@ -3438,19 +3465,23 @@ const App = {
         if (!modal) return;
 
         let enabled = false;
-        const enabledRadio = modal.querySelector('input[name="tap-zones-enabled"]:checked');
-        if (enabledRadio) {
-            enabled = enabledRadio.value === 'true';
-        }
+        const enabledRadios = modal.querySelectorAll('input[name="tap-zones-enabled"]');
+        enabledRadios.forEach(radio => {
+            if (radio.checked) {
+                enabled = radio.value === 'true';
+            }
+        });
 
         let showIndicator = false;
-        const indicatorRadio = modal.querySelector('input[name="tap-indicator"]:checked');
-        if (indicatorRadio) {
-            showIndicator = indicatorRadio.value === 'true';
-        }
+        const indicatorRadios = modal.querySelectorAll('input[name="tap-indicator"]');
+        indicatorRadios.forEach(radio => {
+            if (radio.checked) {
+                showIndicator = radio.value === 'true';
+            }
+        });
 
-        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
-        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        const prevWidthSlider = modal.querySelector('#tap-zone-prev-width');
+        const nextWidthSlider = modal.querySelector('#tap-zone-next-width');
         
         const prevWidth = prevWidthSlider ? parseInt(prevWidthSlider.value) : 25;
         const nextWidth = nextWidthSlider ? parseInt(nextWidthSlider.value) : 25;
@@ -3462,12 +3493,17 @@ const App = {
             showIndicator: showIndicator
         };
 
-        Storage.saveSettings({ tapZones: tapZones });
+        const savedSettings = Storage.saveSettings({ tapZones: tapZones });
 
         Object.keys(ReaderManager.readers).forEach(id => {
             const readerId = parseInt(id);
             if (ReaderManager.readers[readerId]) {
-                ReaderManager.readers[readerId].settings.tapZones = { ...tapZones };
+                ReaderManager.readers[readerId].settings.tapZones = { 
+                    enabled: savedSettings.tapZones.enabled,
+                    prevZoneWidth: savedSettings.tapZones.prevZoneWidth,
+                    nextZoneWidth: savedSettings.tapZones.nextZoneWidth,
+                    showIndicator: savedSettings.tapZones.showIndicator
+                };
             }
         });
 
@@ -3482,18 +3518,21 @@ const App = {
             showIndicator: false
         };
 
-        const enabledRadios = document.querySelectorAll('input[name="tap-zones-enabled"]');
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
+
+        const enabledRadios = modal.querySelectorAll('input[name="tap-zones-enabled"]');
         enabledRadios.forEach(radio => {
-            radio.checked = (radio.value === 'true') === defaultSettings.enabled;
+            radio.checked = radio.value === 'false';
         });
 
-        const indicatorRadios = document.querySelectorAll('input[name="tap-indicator"]');
+        const indicatorRadios = modal.querySelectorAll('input[name="tap-indicator"]');
         indicatorRadios.forEach(radio => {
-            radio.checked = (radio.value === 'true') === defaultSettings.showIndicator;
+            radio.checked = radio.value === 'false';
         });
 
-        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
-        const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
+        const prevWidthSlider = modal.querySelector('#tap-zone-prev-width');
+        const prevWidthValue = modal.querySelector('#tap-zone-prev-width-value');
         if (prevWidthSlider) {
             prevWidthSlider.value = defaultSettings.prevZoneWidth;
             if (prevWidthValue) {
@@ -3501,8 +3540,8 @@ const App = {
             }
         }
 
-        const nextWidthSlider = document.getElementById('tap-zone-next-width');
-        const nextWidthValue = document.getElementById('tap-zone-next-width-value');
+        const nextWidthSlider = modal.querySelector('#tap-zone-next-width');
+        const nextWidthValue = modal.querySelector('#tap-zone-next-width-value');
         if (nextWidthSlider) {
             nextWidthSlider.value = defaultSettings.nextZoneWidth;
             if (nextWidthValue) {

@@ -401,19 +401,38 @@ const AnnotationManager = {
     },
     
     extractPureText(element) {
+        if (!element) return '';
+        
         let text = '';
-        for (const node of element.childNodes) {
+        const childNodes = element.childNodes;
+        
+        for (let i = 0; i < childNodes.length; i++) {
+            const node = childNodes[i];
+            
             if (node.nodeType === Node.TEXT_NODE) {
                 text += node.textContent;
             } else if (node.nodeType === Node.ELEMENT_NODE) {
-                const className = node.className || '';
-                if (typeof className === 'string' && 
-                    (className.includes('thought-tooltip') || className.includes('bookmark-tooltip'))) {
-                    continue;
+                let isTooltip = false;
+                if (node.className) {
+                    const className = String(node.className);
+                    if (className.indexOf('thought-tooltip') >= 0 || 
+                        className.indexOf('bookmark-tooltip') >= 0) {
+                        isTooltip = true;
+                    }
                 }
-                text += this.extractPureText(node);
+                if (node.classList) {
+                    if (node.classList.contains('thought-tooltip') || 
+                        node.classList.contains('bookmark-tooltip')) {
+                        isTooltip = true;
+                    }
+                }
+                
+                if (!isTooltip) {
+                    text += this.extractPureText(node);
+                }
             }
         }
+        
         return text;
     },
 
