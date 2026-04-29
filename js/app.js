@@ -472,6 +472,14 @@ const App = {
             });
         });
         
+        const btnTapZones = document.getElementById('btn-tap-zones');
+        if (btnTapZones) {
+            btnTapZones.addEventListener('click', () => {
+                this.showTapZonesModal();
+                this.resetSidebarAutoHide();
+            });
+        }
+        
         document.querySelectorAll('.sidebar-scroll-speed .speed-decrease').forEach(btn => {
             btn.addEventListener('click', () => {
                 const targetReaders = this.getSidebarTargetReaderIds();
@@ -705,6 +713,25 @@ const App = {
                 }
             }
         });
+
+        document.addEventListener('click', (e) => {
+            const target = e.target.closest('.reader-content');
+            if (!target) return;
+            
+            if (e.target.closest('button') || e.target.closest('input') || 
+                e.target.closest('a') || e.target.closest('select') ||
+                window.getSelection().toString().length > 0) {
+                return;
+            }
+            
+            const readerPanel = target.closest('.reader-panel');
+            if (readerPanel) {
+                const readerId = parseInt(readerPanel.id.split('-')[1]);
+                ReaderManager.handleTap(readerId, e);
+            }
+        });
+
+        this.bindTapZonesModalEvents();
 
         const reviewsFilterSelect = document.getElementById('reviews-filter-select');
         if (reviewsFilterSelect) {
@@ -3275,6 +3302,234 @@ const App = {
             modal.classList.remove('active');
         }
         this.currentBookmarkDetail = null;
+    },
+
+    showTapZonesModal() {
+        this.hideAllModals();
+        const modal = document.getElementById('tap-zones-modal');
+        if (modal) {
+            modal.classList.add('active');
+            this.loadTapZonesSettings();
+        }
+    },
+
+    loadTapZonesSettings() {
+        const settings = Storage.getSettings();
+        const tapZones = settings.tapZones || {
+            enabled: false,
+            prevZoneWidth: 25,
+            nextZoneWidth: 25,
+            showIndicator: false
+        };
+
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
+
+        const enabledValue = tapZones.enabled ? 'true' : 'false';
+        const enabledRadio = modal.querySelector(`input[name="tap-zones-enabled"][value="${enabledValue}"]`);
+        if (enabledRadio) {
+            enabledRadio.checked = true;
+        }
+
+        const indicatorValue = tapZones.showIndicator ? 'true' : 'false';
+        const indicatorRadio = modal.querySelector(`input[name="tap-indicator"][value="${indicatorValue}"]`);
+        if (indicatorRadio) {
+            indicatorRadio.checked = true;
+        }
+
+        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
+        const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
+        if (prevWidthSlider) {
+            prevWidthSlider.value = tapZones.prevZoneWidth;
+            if (prevWidthValue) {
+                prevWidthValue.textContent = tapZones.prevZoneWidth + '%';
+            }
+        }
+
+        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        const nextWidthValue = document.getElementById('tap-zone-next-width-value');
+        if (nextWidthSlider) {
+            nextWidthSlider.value = tapZones.nextZoneWidth;
+            if (nextWidthValue) {
+                nextWidthValue.textContent = tapZones.nextZoneWidth + '%';
+            }
+        }
+
+        this.updateTapZonesPreview();
+    },
+
+    updateTapZonesPreview() {
+        const preview = document.getElementById('tap-zones-preview');
+        if (!preview) return;
+
+        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
+        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        
+        const prevWidth = prevWidthSlider ? parseInt(prevWidthSlider.value) : 25;
+        const nextWidth = nextWidthSlider ? parseInt(nextWidthSlider.value) : 25;
+        const centerWidth = 100 - prevWidth - nextWidth;
+
+        const prevZone = preview.querySelector('.zone-prev');
+        const centerZone = preview.querySelector('.zone-center');
+        const nextZone = preview.querySelector('.zone-next');
+
+        if (prevZone) prevZone.style.width = prevWidth + '%';
+        if (centerZone) centerZone.style.width = centerWidth + '%';
+        if (nextZone) nextZone.style.width = nextWidth + '%';
+    },
+
+    bindTapZonesModalEvents() {
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
+
+        const closeBtn = modal.querySelector('.modal-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                modal.classList.remove('active');
+            });
+        }
+
+        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
+        const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
+        if (prevWidthSlider) {
+            prevWidthSlider.addEventListener('input', (e) => {
+                if (prevWidthValue) {
+                    prevWidthValue.textContent = e.target.value + '%';
+                }
+                this.updateTapZonesPreview();
+            });
+        }
+
+        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        const nextWidthValue = document.getElementById('tap-zone-next-width-value');
+        if (nextWidthSlider) {
+            nextWidthSlider.addEventListener('input', (e) => {
+                if (nextWidthValue) {
+                    nextWidthValue.textContent = e.target.value + '%';
+                }
+                this.updateTapZonesPreview();
+            });
+        }
+
+        const btnSave = document.getElementById('btn-save-tap-zones');
+        if (btnSave) {
+            btnSave.addEventListener('click', () => {
+                this.saveTapZonesSettings();
+                modal.classList.remove('active');
+            });
+        }
+
+        const btnReset = document.getElementById('btn-reset-tap-zones');
+        if (btnReset) {
+            btnReset.addEventListener('click', () => {
+                this.resetTapZonesSettings();
+            });
+        }
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.classList.remove('active');
+            }
+        });
+    },
+
+    saveTapZonesSettings() {
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
+
+        let enabled = false;
+        const enabledRadio = modal.querySelector('input[name="tap-zones-enabled"]:checked');
+        if (enabledRadio) {
+            enabled = enabledRadio.value === 'true';
+        }
+
+        let showIndicator = false;
+        const indicatorRadio = modal.querySelector('input[name="tap-indicator"]:checked');
+        if (indicatorRadio) {
+            showIndicator = indicatorRadio.value === 'true';
+        }
+
+        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
+        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        
+        const prevWidth = prevWidthSlider ? parseInt(prevWidthSlider.value) : 25;
+        const nextWidth = nextWidthSlider ? parseInt(nextWidthSlider.value) : 25;
+
+        const tapZones = {
+            enabled: enabled,
+            prevZoneWidth: prevWidth,
+            nextZoneWidth: nextWidth,
+            showIndicator: showIndicator
+        };
+
+        Storage.saveSettings({ tapZones: tapZones });
+
+        Object.keys(ReaderManager.readers).forEach(id => {
+            const readerId = parseInt(id);
+            if (ReaderManager.readers[readerId]) {
+                ReaderManager.readers[readerId].settings.tapZones = { ...tapZones };
+            }
+        });
+
+        this.showToast('翻页区域设置已保存');
+    },
+
+    resetTapZonesSettings() {
+        const defaultSettings = {
+            enabled: false,
+            prevZoneWidth: 25,
+            nextZoneWidth: 25,
+            showIndicator: false
+        };
+
+        const enabledRadios = document.querySelectorAll('input[name="tap-zones-enabled"]');
+        enabledRadios.forEach(radio => {
+            radio.checked = (radio.value === 'true') === defaultSettings.enabled;
+        });
+
+        const indicatorRadios = document.querySelectorAll('input[name="tap-indicator"]');
+        indicatorRadios.forEach(radio => {
+            radio.checked = (radio.value === 'true') === defaultSettings.showIndicator;
+        });
+
+        const prevWidthSlider = document.getElementById('tap-zone-prev-width');
+        const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
+        if (prevWidthSlider) {
+            prevWidthSlider.value = defaultSettings.prevZoneWidth;
+            if (prevWidthValue) {
+                prevWidthValue.textContent = defaultSettings.prevZoneWidth + '%';
+            }
+        }
+
+        const nextWidthSlider = document.getElementById('tap-zone-next-width');
+        const nextWidthValue = document.getElementById('tap-zone-next-width-value');
+        if (nextWidthSlider) {
+            nextWidthSlider.value = defaultSettings.nextZoneWidth;
+            if (nextWidthValue) {
+                nextWidthValue.textContent = defaultSettings.nextZoneWidth + '%';
+            }
+        }
+
+        this.updateTapZonesPreview();
+    },
+
+    showToast(message) {
+        let toast = document.querySelector('.toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.className = 'toast';
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.style.display = 'block';
+        toast.style.opacity = '1';
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 300);
+        }, 2000);
     }
 };
 
