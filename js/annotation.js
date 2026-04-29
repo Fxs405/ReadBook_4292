@@ -400,74 +400,83 @@ const AnnotationManager = {
         }
     },
     
-    getTextContentWithoutTooltips(element) {
+    extractPureText(element) {
         let text = '';
-        element.childNodes.forEach(node => {
+        for (const node of element.childNodes) {
             if (node.nodeType === Node.TEXT_NODE) {
                 text += node.textContent;
             } else if (node.nodeType === Node.ELEMENT_NODE) {
-                if (!node.classList.contains('thought-tooltip') && 
-                    !node.classList.contains('bookmark-tooltip')) {
-                    text += this.getTextContentWithoutTooltips(node);
+                const className = node.className || '';
+                if (typeof className === 'string' && 
+                    (className.includes('thought-tooltip') || className.includes('bookmark-tooltip'))) {
+                    continue;
                 }
+                text += this.extractPureText(node);
             }
-        });
+        }
         return text;
     },
 
     removeSelectedAnnotation() {
-        if (this.selectedAnnotation) {
-            const groupId = this.selectedAnnotation.dataset.groupId;
-            const annotationId = this.selectedAnnotation.dataset.annotationId;
-            const bookmarkId = this.selectedAnnotation.dataset.bookmarkId;
-            const thoughtId = this.selectedAnnotation.dataset.thoughtId;
-            const type = this.selectedAnnotation.dataset.type;
-            const bookId = this.selectedAnnotation.dataset.bookId;
-            
-            let allElements;
-            if (thoughtId) {
-                allElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
-            } else if (bookmarkId) {
-                allElements = document.querySelectorAll(`span[data-bookmark-id="${bookmarkId}"]`);
-            } else if (groupId) {
-                allElements = document.querySelectorAll(`span[data-group-id="${groupId}"]`);
-            } else {
-                allElements = [this.selectedAnnotation];
-            }
-            
-            const elementsToRemove = Array.from(allElements);
-            
-            elementsToRemove.forEach(element => {
-                const parent = element.parentNode;
-                const textContent = this.getTextContentWithoutTooltips(element);
-                const textNode = document.createTextNode(textContent);
-                parent.replaceChild(textNode, element);
-                if (parent) {
-                    parent.normalize();
-                }
-            });
-            
-            if (bookId) {
-                if (thoughtId) {
-                    Storage.removeThought(bookId, thoughtId);
-                } else if (bookmarkId) {
-                    Storage.removeBookmark(bookId, bookmarkId);
-                } else if (annotationId) {
-                    Storage.removeAnnotation(bookId, annotationId);
-                }
-            }
-            
-            if ((type === 'bookmark' || type === 'thought') && typeof App !== 'undefined') {
-                if (type === 'bookmark' && App.loadBookmarks) {
-                    App.loadBookmarks();
-                }
-                if (type === 'thought' && App.loadThoughts) {
-                    App.loadThoughts();
-                }
-            }
-            
-            this.hideToolbar();
+        if (!this.selectedAnnotation) return;
+        
+        const groupId = this.selectedAnnotation.dataset.groupId;
+        const annotationId = this.selectedAnnotation.dataset.annotationId;
+        const bookmarkId = this.selectedAnnotation.dataset.bookmarkId;
+        const thoughtId = this.selectedAnnotation.dataset.thoughtId;
+        const type = this.selectedAnnotation.dataset.type;
+        const bookId = this.selectedAnnotation.dataset.bookId;
+        
+        let allElements;
+        if (thoughtId) {
+            allElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
+        } else if (bookmarkId) {
+            allElements = document.querySelectorAll(`span[data-bookmark-id="${bookmarkId}"]`);
+        } else if (groupId) {
+            allElements = document.querySelectorAll(`span[data-group-id="${groupId}"]`);
+        } else {
+            allElements = [this.selectedAnnotation];
         }
+        
+        const elementsToRemove = Array.from(allElements);
+        
+        const elementsList = [];
+        for (const element of elementsToRemove) {
+            if (element && element.parentNode) {
+                elementsList.push(element);
+            }
+        }
+        
+        for (const element of elementsList) {
+            if (!element || !element.parentNode) continue;
+            
+            const parent = element.parentNode;
+            const pureText = this.extractPureText(element);
+            const textNode = document.createTextNode(pureText);
+            parent.replaceChild(textNode, element);
+            parent.normalize();
+        }
+        
+        if (bookId) {
+            if (thoughtId) {
+                Storage.removeThought(bookId, thoughtId);
+            } else if (bookmarkId) {
+                Storage.removeBookmark(bookId, bookmarkId);
+            } else if (annotationId) {
+                Storage.removeAnnotation(bookId, annotationId);
+            }
+        }
+        
+        if ((type === 'bookmark' || type === 'thought') && typeof App !== 'undefined') {
+            if (type === 'bookmark' && App.loadBookmarks) {
+                App.loadBookmarks();
+            }
+            if (type === 'thought' && App.loadThoughts) {
+                App.loadThoughts();
+            }
+        }
+        
+        this.hideToolbar();
     },
     
     serializeRange(range, container) {

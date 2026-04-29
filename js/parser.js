@@ -1082,6 +1082,10 @@ const Parser = {
             const arrayBuffer = await this.readFileAsArrayBuffer(file);
             const text = await this.extractTextFromMobi(arrayBuffer);
             
+            if (!text || text.trim().length === 0) {
+                throw new Error('无法从MOBI文件中提取文本');
+            }
+            
             const title = file.name.replace(/\.[^/.]+$/, '');
             const chapters = this.extractChapters(text);
             
@@ -1102,20 +1106,94 @@ const Parser = {
 
     async extractTextFromMobi(arrayBuffer) {
         const bytes = new Uint8Array(arrayBuffer);
-        const view = new DataView(arrayBuffer);
+        
+        if (this.isZipFormat(bytes)) {
+            console.log('MOBI file appears to be KF8/ZIP format, trying ZIP extraction');
+            try {
+                const text = await this.extractTextFromMobiZip(arrayBuffer);
+                if (text && text.trim().length > 0) {
+                    return text;
+                }
+            } catch (e) {
+                console.warn('KF8/ZIP extraction failed:', e);
+            }
+        }
         
         const identifier = this.readString(bytes, 0, 8);
-        if (identifier !== 'BOOKMOBI') {
-            throw new Error('不是有效的MOBI文件格式');
+        console.log('MOBI identifier:', identifier);
+        
+        if (identifier === 'BOOKMOBI' || this.isValidPdbHeader(bytes)) {
+            try {
+                const text = this.extractTextFromPdb(arrayBuffer);
+                if (text && text.trim().length > 0) {
+                    return text;
+                }
+            } catch (e) {
+                console.warn('Standard MOBI extraction failed:', e);
+            }
         }
         
-        try {
-            const text = this.extractTextFromPdb(arrayBuffer);
-            return text;
-        } catch (e) {
-            console.warn('Standard MOBI extraction failed, trying fallback:', e);
-            return this.extractTextFromBinary(arrayBuffer);
+        console.log('Trying binary extraction as fallback');
+        return this.extractTextFromBinary(arrayBuffer);
+    },
+
+    isZipFormat(bytes) {
+        return bytes.length >= 4 && 
+               bytes[0] === 0x50 && 
+               bytes[1] === 0x4B && 
+               (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) && 
+               (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08);
+    },
+
+    isValidPdbHeader(bytes) {
+        if (bytes.length < 78) return false;
+        
+        const name = this.readString(bytes, 0, 32);
+        if (!/^[\x20-\x7E]*$/.test(name)) return false;
+        
+        const numRecords = (bytes[76] << 8) | bytes[77];
+        if (numRecords <= 0 || numRecords > 10000) return false;
+        
+        return true;
+    },
+
+    async extractTextFromMobiZip(arrayBuffer) {
+        if (typeof JSZip === 'undefined') {
+            throw new Error('JSZip not available for KF8 MOBI extraction');
         }
+        
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        let text = '';
+        
+        const htmlFiles = [];
+        zip.forEach((relativePath, zipEntry) => {
+            if (!zipEntry.dir) {
+                const ext = relativePath.split('.').pop().toLowerCase();
+                if (ext === 'html' || ext === 'htm' || ext === 'xhtml') {
+                    htmlFiles.push(relativePath);
+                }
+            }
+        });
+        
+        htmlFiles.sort((a, b) => {
+            const numA = parseInt(a.replace(/\D/g, '')) || 0;
+            const numB = parseInt(b.replace(/\D/g, '')) || 0;
+            return numA - numB;
+        });
+        
+        for (const filePath of htmlFiles) {
+            try {
+                const content = await zip.file(filePath).async('string');
+                const extracted = this.extractTextFromHtml(content);
+                if (extracted) {
+                    text += extracted + '\n\n';
+                }
+            } catch (e) {
+                console.warn('Error reading', filePath, ':', e);
+            }
+        }
+        
+        return text;
     },
 
     readString(bytes, offset, length) {

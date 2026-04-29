@@ -3322,15 +3322,20 @@ const App = {
             showIndicator: false
         };
 
-        const enabledRadios = document.querySelectorAll('input[name="tap-zones-enabled"]');
-        enabledRadios.forEach(radio => {
-            radio.checked = (radio.value === 'true') === tapZones.enabled;
-        });
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
 
-        const indicatorRadios = document.querySelectorAll('input[name="tap-indicator"]');
-        indicatorRadios.forEach(radio => {
-            radio.checked = (radio.value === 'true') === tapZones.showIndicator;
-        });
+        const enabledValue = tapZones.enabled ? 'true' : 'false';
+        const enabledRadio = modal.querySelector(`input[name="tap-zones-enabled"][value="${enabledValue}"]`);
+        if (enabledRadio) {
+            enabledRadio.checked = true;
+        }
+
+        const indicatorValue = tapZones.showIndicator ? 'true' : 'false';
+        const indicatorRadio = modal.querySelector(`input[name="tap-indicator"][value="${indicatorValue}"]`);
+        if (indicatorRadio) {
+            indicatorRadio.checked = true;
+        }
 
         const prevWidthSlider = document.getElementById('tap-zone-prev-width');
         const prevWidthValue = document.getElementById('tap-zone-prev-width-value');
@@ -3429,21 +3434,20 @@ const App = {
     },
 
     saveTapZonesSettings() {
-        const enabledRadios = document.querySelectorAll('input[name="tap-zones-enabled"]');
-        let enabled = false;
-        enabledRadios.forEach(radio => {
-            if (radio.checked) {
-                enabled = radio.value === 'true';
-            }
-        });
+        const modal = document.getElementById('tap-zones-modal');
+        if (!modal) return;
 
-        const indicatorRadios = document.querySelectorAll('input[name="tap-indicator"]');
+        let enabled = false;
+        const enabledRadio = modal.querySelector('input[name="tap-zones-enabled"]:checked');
+        if (enabledRadio) {
+            enabled = enabledRadio.value === 'true';
+        }
+
         let showIndicator = false;
-        indicatorRadios.forEach(radio => {
-            if (radio.checked) {
-                showIndicator = radio.value === 'true';
-            }
-        });
+        const indicatorRadio = modal.querySelector('input[name="tap-indicator"]:checked');
+        if (indicatorRadio) {
+            showIndicator = indicatorRadio.value === 'true';
+        }
 
         const prevWidthSlider = document.getElementById('tap-zone-prev-width');
         const nextWidthSlider = document.getElementById('tap-zone-next-width');
@@ -3463,7 +3467,7 @@ const App = {
         Object.keys(ReaderManager.readers).forEach(id => {
             const readerId = parseInt(id);
             if (ReaderManager.readers[readerId]) {
-                ReaderManager.readers[readerId].settings.tapZones = tapZones;
+                ReaderManager.readers[readerId].settings.tapZones = { ...tapZones };
             }
         });
 
