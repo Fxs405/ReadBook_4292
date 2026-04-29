@@ -144,6 +144,7 @@
                             <button class="btn-icon sidebar-btn play-btn play-btn-sidebar" data-reader="1">▶️ 播放</button>
                             <button class="btn-icon sidebar-btn next-btn" data-reader="1">下一页 ▶</button>
                             <button class="btn-icon sidebar-btn chapters-btn" data-reader="1">📑 章节</button>
+                            <button class="btn-icon sidebar-btn tap-zones-btn" id="btn-tap-zones">👆 翻页区域</button>
                         </div>
                     </div>
                     
@@ -427,6 +428,57 @@
                     <button class="theme-btn" data-theme="dark" style="background: #1a1a1a; color: #ccc;">夜间</button>
                     <button class="theme-btn" data-theme="sepia" style="background: #f4ecd8; color: #5c4b37;">护眼</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tap-zones-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>翻页区域设置</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="settings-group">
+                <label>启用点击翻页</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="tap-zones-enabled" value="true"> 开启</label>
+                    <label><input type="radio" name="tap-zones-enabled" value="false" checked> 关闭</label>
+                </div>
+            </div>
+            <div class="settings-group">
+                <label>翻页区域布局</label>
+                <div class="tap-zones-preview" id="tap-zones-preview">
+                    <div class="zone zone-prev" data-zone="prev">
+                        <span class="zone-label">上一页</span>
+                    </div>
+                    <div class="zone zone-center" data-zone="center">
+                        <span class="zone-label">中间</span>
+                    </div>
+                    <div class="zone zone-next" data-zone="next">
+                        <span class="zone-label">下一页</span>
+                    </div>
+                </div>
+            </div>
+            <div class="settings-group">
+                <label>左侧区域宽度 (%)</label>
+                <input type="range" id="tap-zone-prev-width" min="10" max="40" step="5" value="25">
+                <span id="tap-zone-prev-width-value">25%</span>
+            </div>
+            <div class="settings-group">
+                <label>右侧区域宽度 (%)</label>
+                <input type="range" id="tap-zone-next-width" min="10" max="40" step="5" value="25">
+                <span id="tap-zone-next-width-value">25%</span>
+            </div>
+            <div class="settings-group">
+                <label>点击提示</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="tap-indicator" value="true"> 显示</label>
+                    <label><input type="radio" name="tap-indicator" value="false" checked> 隐藏</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-reset-tap-zones" class="btn-secondary">重置默认</button>
+                <button id="btn-save-tap-zones" class="btn-primary">保存设置</button>
             </div>
         </div>
     </div>
@@ -741,7 +793,7 @@
         </div>
     </div>
 
-    <input type="file" id="file-input" accept=".txt,.epub" style="display: none;">
+    <input type="file" id="file-input" accept=".txt,.epub,.doc,.docx,.mobi" style="display: none;">
 
     <script src="js/storage.js"></script>
     <script src="js/parser.js"></script>
